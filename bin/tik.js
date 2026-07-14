@@ -25,6 +25,7 @@ function showHelp() {
     tik ${chalk.cyan('<symbol>')}           e.g. ${chalk.green('tik btc')}
     tik ${chalk.cyan('<symbol>')} ${chalk.cyan('<days>')}      e.g. ${chalk.green('tik eth 180')}
     tik ${chalk.cyan('top')}              24h top gainers & losers
+    tik ${chalk.cyan('fund <symbol>')}     Binance futures funding rate
 
   ${chalk.bold('Options:')}
     ${chalk.cyan('-h, --help')}      Show this help
@@ -38,6 +39,7 @@ function showHelp() {
     tik eth          Ethereum
     tik sol 30       Solana, 30-day chart
     tik top          24h top 10 gainers & losers
+    tik fund btc     BTC funding rate
 `);
 }
 
@@ -67,6 +69,32 @@ async function main() {
     const source = getLastSource();
     console.log(chalk.dim(`\n  Source: ${source || 'N/A'}  |  ${new Date().toLocaleString()}`));
     console.log(displayTopMovers(movers));
+    console.log('');
+    process.exit(0);
+  }
+
+  // --- `tik fund <symbol>` — Binance futures funding rate ---
+  if (SYMBOL === 'fund' || SYMBOL === 'funding') {
+    const target = process.argv[3];
+    if (!target) {
+      console.log(chalk.yellow('\n  Usage: tik fund <symbol>\n'));
+      console.log(chalk.dim('  Example: tik fund btc\n'));
+      process.exit(1);
+    }
+    const spinner = spin(`Fetching funding rate for ${target.toUpperCase()}...`);
+    const fr = await getFundingRate(target);
+    spinner.stop();
+
+    if (!fr) {
+      console.log(chalk.yellow(`\n  No Binance USDT perpetual contract found for "${target.toUpperCase()}".\n`));
+      process.exit(0);
+    }
+
+    const source = getLastSource();
+    console.log(chalk.dim(`\n  Source: ${source || 'N/A'}  |  ${new Date().toLocaleString()}`));
+    console.log(`  ${chalk.bold.white(fr.symbol)}  ${chalk.dim(`(${fr.contract_symbol || fr.symbol + 'USDT'})`)}`);
+    const fundingDisplay = displayFundingRate(fr);
+    if (fundingDisplay) console.log(fundingDisplay);
     console.log('');
     process.exit(0);
   }
