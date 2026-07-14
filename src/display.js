@@ -159,3 +159,48 @@ export function displayExchanges(exchanges) {
   return out;
 }
 
+// --------------- top movers ---------------
+
+export function displayTopMovers(movers) {
+  if (!movers || (!movers.gainers.length && !movers.losers.length)) {
+    return chalk.dim('\n  No top movers data available.\n');
+  }
+
+  let out = '';
+  out += `\n  ${chalk.bold.white('24h Top Movers')}  ${chalk.dim('(Binance USDT pairs, min $1M volume)')}\n`;
+
+  // Gainers
+  out += `\n  ${chalk.green.bold('▲  Top Gainers')}\n`;
+  out += `  ${chalk.dim('─'.repeat(70))}\n`;
+  out += `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}\n`;
+  out += `  ${chalk.dim('─'.repeat(70))}\n`;
+
+  for (let i = 0; i < movers.gainers.length; i++) {
+    const c = movers.gainers[i];
+    const rank = String(i + 1).padStart(2);
+    const sym = chalk.white(c.symbol.padEnd(14));
+    const price = usd(c.price).padStart(14);
+    const chg = chalk.green(`${'+'.repeat(c.change_pct > 0 ? 1 : 0)}${c.change_pct.toFixed(2)}%`.padStart(14));
+    const vol = usd(c.volume).padStart(14);
+    out += `  ${rank} ${sym} ${price} ${chg} ${vol}\n`;
+  }
+
+  // Losers
+  out += `\n  ${chalk.red.bold('▼  Top Losers')}\n`;
+  out += `  ${chalk.dim('─'.repeat(70))}\n`;
+  out += `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}\n`;
+  out += `  ${chalk.dim('─'.repeat(70))}\n`;
+
+  for (let i = 0; i < movers.losers.length; i++) {
+    const c = movers.losers[i];
+    const rank = String(i + 1).padStart(2);
+    const sym = chalk.white(c.symbol.padEnd(14));
+    const price = usd(c.price).padStart(14);
+    const chg = chalk.red(`${c.change_pct.toFixed(2)}%`.padStart(14));
+    const vol = usd(c.volume).padStart(14);
+    out += `  ${rank} ${sym} ${price} ${chg} ${vol}\n`;
+  }
+
+  return out;
+}
+

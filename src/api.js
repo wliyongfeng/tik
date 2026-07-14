@@ -170,6 +170,18 @@ export async function getChartData(query, symbol, days = 90) {
 }
 
 /**
+ * Fetch 24h top gainers & losers.
+ */
+export async function getTopMovers() {
+  return tryAll(async (src) => {
+    if (!src.getTopMovers) return null;
+    const data = await src.getTopMovers();
+    if (!data || (!data.gainers.length && !data.losers.length)) return null;
+    return data;
+  });
+}
+
+/**
  * Fetch exchange listings.
  */
 export async function getExchanges(query, symbol) {

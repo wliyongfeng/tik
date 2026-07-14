@@ -11,9 +11,9 @@
  */
 
 import chalk from 'chalk';
-import { lookup, getMarketData, getChartData, getExchanges, getLastSource } from '../src/api.js';
+import { lookup, getMarketData, getChartData, getExchanges, getTopMovers, getLastSource } from '../src/api.js';
 import { drawChart } from '../src/chart.js';
-import { displayMarketInfo, displayExchanges } from '../src/display.js';
+import { displayMarketInfo, displayExchanges, displayTopMovers } from '../src/display.js';
 
 const SYMBOL = process.argv[2];
 
@@ -24,18 +24,20 @@ function showHelp() {
   ${chalk.bold('Usage:')}
     tik ${chalk.cyan('<symbol>')}           e.g. ${chalk.green('tik btc')}
     tik ${chalk.cyan('<symbol>')} ${chalk.cyan('<days>')}      e.g. ${chalk.green('tik eth 180')}
+    tik ${chalk.cyan('top')}              24h top gainers & losers
 
   ${chalk.bold('Options:')}
     ${chalk.cyan('-h, --help')}      Show this help
     ${chalk.cyan('<days>')}          Chart time range in days (default: 90, max: 365)
 
   ${chalk.bold('Data sources:')}
-    ${chalk.dim('CoinCap → Binance → CoinGecko  (auto-fallback on rate limit)')}
+    ${chalk.dim('Binance → CoinGecko → feixiaohao → CoinCap  (auto-fallback)')}
 
   ${chalk.bold('Examples:')}
     tik btc          Bitcoin
     tik eth          Ethereum
     tik sol 30       Solana, 30-day chart
+    tik top          24h top 10 gainers & losers
 `);
 }
 
@@ -54,6 +56,18 @@ function spin(msg) {
 async function main() {
   if (!SYMBOL || SYMBOL === '-h' || SYMBOL === '--help' || SYMBOL === 'help') {
     showHelp();
+    process.exit(0);
+  }
+
+  // --- `tik top` — 24h top gainers & losers ---
+  if (SYMBOL === 'top') {
+    const spinner = spin('Fetching 24h movers...');
+    const movers = await getTopMovers();
+    spinner.stop();
+    const source = getLastSource();
+    console.log(chalk.dim(`\n  Source: ${source || 'N/A'}  |  ${new Date().toLocaleString()}`));
+    console.log(displayTopMovers(movers));
+    console.log('');
     process.exit(0);
   }
 

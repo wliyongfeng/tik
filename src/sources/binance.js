@@ -117,3 +117,34 @@ export async function getChartData(pairSymbol, days = 90) {
 export async function getExchanges(_pairSymbol) {
   return [];
 }
+
+/**
+ * Fetch all USDT tickers and return top gainers + losers by 24h change %.
+ */
+export async function getTopMovers() {
+  const data = await fetchJSON(`${BASE}/ticker/24hr`);
+
+  // Filter USDT pairs, exclude stablecoins and low-volume tokens
+  const exclude = new Set(['USDCUSDT', 'BUSDUSDT', 'DAIUSDT', 'TUSDUSDT', 'USDPUSDT', 'FDUSDUSDT',
+    'USDCUSDC', 'BUSDUSDT', 'EURUSDT', 'GBPUSDT', 'BTCUSDT', 'ETHUSDT']);
+
+  const tickers = (data || [])
+    .filter(t => t.symbol.endsWith('USDT') && !exclude.has(t.symbol))
+    .map(t => ({
+      symbol: t.symbol.replace('USDT', ''),
+      price: parseFloat(t.lastPrice) || 0,
+      change_pct: parseFloat(t.priceChangePercent) || 0,
+      volume: parseFloat(t.quoteVolume) || 0,
+      high: parseFloat(t.highPrice) || 0,
+      low: parseFloat(t.lowPrice) || 0,
+    }))
+    .filter(t => t.volume > 1000000 && t.price > 0); // min $1M volume
+
+  // Sort by change % (desc = gainers, asc = losers)
+  const sorted = [...tickers].sort((a, b) => b.change_pct - a.change_pct);
+
+  return {
+    gainers: sorted.slice(0, 10),
+    losers: sorted.slice(-10).reverse(),  // worst 10, reversed (worst first)
+  };
+}
