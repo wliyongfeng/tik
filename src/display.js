@@ -73,6 +73,32 @@ export function displayMarketInfo(coin) {
   return out;
 }
 
+// --------------- funding rate ---------------
+
+export function displayFundingRate(fr) {
+  if (!fr) return '';
+
+  const rate = fr.funding_rate;
+  const hours = fr.next_funding_time
+    ? Math.max(0, Math.round((fr.next_funding_time - Date.now()) / 3600000 * 10) / 10)
+    : null;
+
+  const ratePct = rate != null ? `${(rate * 100).toFixed(4)}%` : 'N/A';
+  const rateColor = rate != null && rate > 0 ? chalk.green : rate != null && rate < 0 ? chalk.red : chalk.dim;
+  const direction = rate != null && rate > 0 ? 'Longs pay Shorts' : rate != null && rate < 0 ? 'Shorts pay Longs' : '';
+
+  let out = '';
+  out += '\n';
+  out += `  ${chalk.bold.yellow('Binance Futures')}\n`;
+  out += `  ${chalk.dim('Funding Rate')}    ${rateColor(ratePct.padStart(10))}  ${chalk.dim(direction)}\n`;
+  out += `  ${chalk.dim('Mark Price')}      ${usd(fr.mark_price)}\n`;
+  if (hours != null) {
+    out += `  ${chalk.dim('Next Funding')}    ${hours}h  (${new Date(fr.next_funding_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })})\n`;
+  }
+
+  return out;
+}
+
 // --------------- exchange reputation ---------------
 
 // Reputation score (0-100) based on brand recognition, trust, longevity

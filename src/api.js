@@ -170,6 +170,20 @@ export async function getChartData(query, symbol, days = 90) {
 }
 
 /**
+ * Fetch Binance futures funding rate (optional — returns null if unavailable).
+ */
+export async function getFundingRate(query) {
+  try {
+    return await tryAll(async (src) => {
+      if (!src.getFundingRate) return null;
+      return src.getFundingRate(query);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Fetch 24h top gainers & losers.
  */
 export async function getTopMovers() {

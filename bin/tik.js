@@ -11,9 +11,9 @@
  */
 
 import chalk from 'chalk';
-import { lookup, getMarketData, getChartData, getExchanges, getTopMovers, getLastSource } from '../src/api.js';
+import { lookup, getMarketData, getChartData, getExchanges, getTopMovers, getFundingRate, getLastSource } from '../src/api.js';
 import { drawChart } from '../src/chart.js';
-import { displayMarketInfo, displayExchanges, displayTopMovers } from '../src/display.js';
+import { displayMarketInfo, displayExchanges, displayTopMovers, displayFundingRate } from '../src/display.js';
 
 const SYMBOL = process.argv[2];
 
@@ -96,10 +96,11 @@ async function main() {
 
   // Step 2: fetch all data in parallel (each call independently falls back)
   spinner.update(`Fetching ${coin.symbol.toUpperCase()} data...`);
-  const [data, chart, tickers] = await Promise.all([
+  const [data, chart, tickers, funding] = await Promise.all([
     getMarketData(query, coin.symbol),
     getChartData(query, coin.symbol, days),
     getExchanges(query, coin.symbol),
+    getFundingRate(query),
   ]);
 
   spinner.stop();
@@ -109,6 +110,11 @@ async function main() {
   console.log(chalk.dim(`\n  Source: ${source || 'N/A'}  |  ${new Date().toLocaleString()}`));
 
   console.log(displayMarketInfo(data));
+
+  // Funding rate (if available)
+  const fundingDisplay = displayFundingRate(funding);
+  if (fundingDisplay) console.log(fundingDisplay);
+
   console.log(drawChart(chart.prices, chart.volumes, data.symbol, days));
   console.log(displayExchanges(tickers));
 

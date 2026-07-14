@@ -119,6 +119,40 @@ export async function getExchanges(_pairSymbol) {
 }
 
 /**
+ * Fetch Binance futures funding rate for a coin (USDT perpetual).
+ * Tries common contract symbol variations.
+ * Returns null if the coin doesn't have a USDT perpetual contract.
+ */
+export async function getFundingRate(query) {
+  const base = query.toUpperCase();
+
+  // Some coins use scaled contracts: 1000SHIB, 1000PEPE, etc.
+  const candidates = [`${base}USDT`, `1000${base}USDT`];
+
+  for (const symbol of candidates) {
+    try {
+      const data = await fetchJSON(`https://fapi.binance.com/fapi/v1/premiumIndex?symbol=${symbol}`);
+      if (data && data.lastFundingRate !== undefined) {
+        return {
+          symbol: base,
+          mark_price: parseFloat(data.markPrice) || null,
+          index_price: parseFloat(data.indexPrice) || null,
+          funding_rate: parseFloat(data.lastFundingRate) || null,
+          next_funding_time: data.nextFundingTime || null,
+          contract_symbol: symbol,
+        };
+      }
+    } catch (e) {
+      const msg = e.message || '';
+      // 400 = symbol doesn't exist, try next. Other errors = propagate
+      if (!msg.includes('400') && !msg.includes('Invalid symbol')) throw e;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Fetch all USDT tickers and return top gainers + losers by 24h change %.
  */
 export async function getTopMovers() {
