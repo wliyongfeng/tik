@@ -1,0 +1,107 @@
+#!/usr/bin/env node
+/**
+ * tik — Crypto market data in your terminal.
+ *
+ * Usage: tik [symbol|coin-id] [days]
+ *
+ * Data sources (auto-fallback on rate limit):
+ *   1. CoinCap   — 200 req/min
+ *   2. Binance   — 1200 req/min
+ *   3. CoinGecko — ~30 req/min
+ */
+
+import chalk from 'chalk';
+import { lookup, getMarketData, getChartData, getExchanges, getLastSource } from '../src/api.js';
+import { drawChart } from '../src/chart.js';
+import { displayMarketInfo, displayExchanges } from '../src/display.js';
+
+const SYMBOL = process.argv[2];
+
+function showHelp() {
+  console.log(`
+  ${chalk.bold.white('tik')} — ${chalk.dim('Crypto market data in your terminal')}
+
+  ${chalk.bold('Usage:')}
+    tik ${chalk.cyan('<symbol>')}           e.g. ${chalk.green('tik btc')}
+    tik ${chalk.cyan('<symbol>')} ${chalk.cyan('<days>')}      e.g. ${chalk.green('tik eth 180')}
+
+  ${chalk.bold('Options:')}
+    ${chalk.cyan('-h, --help')}      Show this help
+    ${chalk.cyan('<days>')}          Chart time range in days (default: 90, max: 365)
+
+  ${chalk.bold('Data sources:')}
+    ${chalk.dim('CoinCap → Binance → CoinGecko  (auto-fallback on rate limit)')}
+
+  ${chalk.bold('Examples:')}
+    tik btc          Bitcoin
+    tik eth          Ethereum
+    tik sol 30       Solana, 30-day chart
+`);
+}
+
+function spin(msg) {
+  const frames = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
+  let i = 0;
+  const id = setInterval(() => {
+    process.stderr.write(`\r  ${frames[i++ % frames.length]}  ${msg}`);
+  }, 80);
+  return {
+    update: (m) => { msg = m; },
+    stop: () => { clearInterval(id); process.stderr.write('\r' + ' '.repeat(msg.length + 10) + '\r'); },
+  };
+}
+
+async function main() {
+  if (!SYMBOL || SYMBOL === '-h' || SYMBOL === '--help' || SYMBOL === 'help') {
+    showHelp();
+    process.exit(0);
+  }
+
+  const query = SYMBOL.trim();
+  const symbol = query.toUpperCase();
+  const days = Math.min(parseInt(process.argv[3]) || 90, 365);
+
+  const spinner = spin('Looking up coin...');
+
+  // Step 1: resolve symbol to confirm it exists
+  let coin;
+  try {
+    coin = await lookup(query);
+  } catch (e) {
+    spinner.stop();
+    console.log(chalk.red(`\n  Lookup failed: ${e.message}\n`));
+    process.exit(1);
+  }
+
+  if (!coin) {
+    spinner.stop();
+    console.log(chalk.red(`\n  Coin not found: "${query}"\n`));
+    console.log(chalk.dim('  Try the full name, e.g. "bitcoin" or "ethereum"\n'));
+    process.exit(1);
+  }
+
+  // Step 2: fetch all data in parallel (each call independently falls back)
+  spinner.update(`Fetching ${coin.symbol.toUpperCase()} data...`);
+  const [data, chart, tickers] = await Promise.all([
+    getMarketData(query, coin.symbol),
+    getChartData(query, coin.symbol, days),
+    getExchanges(query, coin.symbol),
+  ]);
+
+  spinner.stop();
+
+  // Display
+  const source = getLastSource();
+  console.log(chalk.dim(`\n  Source: ${source || 'N/A'}  |  ${new Date().toLocaleString()}`));
+
+  console.log(displayMarketInfo(data));
+  console.log(drawChart(chart.prices, chart.volumes, data.symbol, days));
+  console.log(displayExchanges(tickers));
+
+  console.log('');
+}
+
+main().catch((err) => {
+  console.error(chalk.red(`\n  Error: ${err.message}\n`));
+  process.exit(1);
+});
