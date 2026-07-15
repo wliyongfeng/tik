@@ -78,17 +78,19 @@ export async function getExchanges(coinId) {
 }
 
 /**
- * Fetch top 250 coins by market cap, filter for market_cap > $5M,
- * return top 10 gainers & losers by 24h change %.
+ * Fetch coins from CoinGecko (2 pages = 500 coins), filter by
+ * market_cap > $5M, return top 10 gainers & losers by 24h change %.
  */
 export async function getTopMovers() {
-  const data = await fetchJSON(
-    `${BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false&price_change_percentage=24h`
-  );
+  // Fetch 2 pages to cover a broader range
+  const [page1, page2] = await Promise.all([
+    fetchJSON(`${BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false&price_change_percentage=24h`),
+    fetchJSON(`${BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=2&sparkline=false&price_change_percentage=24h`),
+  ]);
 
   const MIN_MCAP = 5_000_000; // $5M
 
-  const coins = (data || [])
+  const coins = [...(page1 || []), ...(page2 || [])]
     .filter(c => c.market_cap > MIN_MCAP && c.total_volume > 500_000)
     .map(c => ({
       symbol: (c.symbol || '').toUpperCase(),

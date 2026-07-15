@@ -195,7 +195,7 @@ export function displayTopMovers(movers) {
   const hasMarketCap = movers.gainers[0]?.market_cap != null;
 
   let out = '';
-  out += `\n  ${chalk.bold.white('24h Top Movers')}  ${chalk.dim('(CoinGecko top 250, market cap > $5M)')}\n`;
+  out += `\n  ${chalk.bold.white('24h Top Movers')}  ${chalk.dim('(market cap > $5M, 24h vol > $500K)')}\n`;
 
   // Gainers
   out += `\n  ${chalk.green.bold('▲  Top Gainers')}\n`;
