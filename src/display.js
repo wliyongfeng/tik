@@ -10,6 +10,11 @@ function usd(n) {
   return chalk.cyan(usdPlain(n));
 }
 
+/** Like usd() but pads to width before coloring (for aligned table columns). */
+function usdPad(n, width) {
+  return chalk.cyan(usdPlain(n).padStart(width));
+}
+
 function usdPlain(n) {
   if (n == null || isNaN(n)) return 'N/A';
   if (n >= 1e12) return `$${(n / 1e12).toFixed(2)}T`;
@@ -199,54 +204,57 @@ export function displayTopMovers(movers) {
 
   const hasMarketCap = movers.gainers[0]?.market_cap != null;
   const hasFdv = hasMarketCap && movers.gainers.some(c => c.fdv != null);
-  const W = hasFdv ? 98 : hasMarketCap ? 86 : 70;
+
+  // Column widths — Price gets extra space for long decimals
+  const PW = 14; // Price (wider: $0.00000680, $1,234.56)
+  const CW = 12; // 24h Change
+  const FW = 14; // FDV / Market Cap / Volume
+  const WW = hasFdv ? 100 : 84;
 
   let out = '';
   out += `\n  ${chalk.bold.white('24h Top Movers')}  ${chalk.dim('(market cap > $5M, 24h vol > $500K)')}\n`;
 
   const hdr = hasFdv
-    ? `  ${chalk.dim('#  Symbol          Price        24h Change        FDV          Market Cap      Volume')}`
-    : hasMarketCap
-      ? `  ${chalk.dim('#  Symbol          Price        24h Change        Market Cap      Volume')}`
-      : `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}`;
+    ? `  ${chalk.dim('#  Symbol          Price          24h Change        FDV          Market Cap      Volume')}`
+    : `  ${chalk.dim('#  Symbol          Price          24h Change        Market Cap      Volume')}`;
 
   // Gainers
   out += `\n  ${chalk.green.bold('▲  Top Gainers')}\n`;
-  out += `  ${chalk.dim('─'.repeat(W))}\n`;
+  out += `  ${chalk.dim('─'.repeat(WW))}\n`;
   out += hdr + '\n';
-  out += `  ${chalk.dim('─'.repeat(W))}\n`;
+  out += `  ${chalk.dim('─'.repeat(WW))}\n`;
 
   for (let i = 0; i < movers.gainers.length; i++) {
     const c = movers.gainers[i];
     const rank = String(i + 1).padStart(2);
     const sym = chalk.white(c.symbol.slice(0, 14).padEnd(14));
-    const price = usd(c.price).padStart(12);
-    const chg = chalk.green(`+${c.change_pct.toFixed(2)}%`.padStart(12));
-    const fdvCol = hasFdv ? chalk.white(usdPlain(c.fdv).padStart(14)) : '';
+    const price = usdPad(c.price, PW);
+    const chg = chalk.green(`+${c.change_pct.toFixed(2)}%`.padStart(CW));
+    const fdvCol = hasFdv ? chalk.white(usdPlain(c.fdv).padStart(FW)) : '';
     const mcapCol = hasFdv
-      ? chalk.white(usdPlain(c.market_cap).padStart(14))
-      : hasMarketCap ? usd(c.market_cap).padStart(16) : '';
-    const vol = usd(c.volume).padStart(14);
+      ? chalk.white(usdPlain(c.market_cap).padStart(FW))
+      : usdPad(c.market_cap, FW);
+    const vol = usdPad(c.volume, FW);
     out += `  ${rank} ${sym} ${price} ${chg}${fdvCol ? ' ' + fdvCol : ''} ${mcapCol} ${vol}\n`;
   }
 
   // Losers
   out += `\n  ${chalk.red.bold('▼  Top Losers')}\n`;
-  out += `  ${chalk.dim('─'.repeat(W))}\n`;
+  out += `  ${chalk.dim('─'.repeat(WW))}\n`;
   out += hdr + '\n';
-  out += `  ${chalk.dim('─'.repeat(W))}\n`;
+  out += `  ${chalk.dim('─'.repeat(WW))}\n`;
 
   for (let i = 0; i < movers.losers.length; i++) {
     const c = movers.losers[i];
     const rank = String(i + 1).padStart(2);
     const sym = chalk.white(c.symbol.slice(0, 14).padEnd(14));
-    const price = usd(c.price).padStart(12);
-    const chg = chalk.red(`${c.change_pct.toFixed(2)}%`.padStart(12));
-    const fdvCol = hasFdv ? chalk.white(usdPlain(c.fdv).padStart(14)) : '';
+    const price = usdPad(c.price, PW);
+    const chg = chalk.red(`${c.change_pct.toFixed(2)}%`.padStart(CW));
+    const fdvCol = hasFdv ? chalk.white(usdPlain(c.fdv).padStart(FW)) : '';
     const mcapCol = hasFdv
-      ? chalk.white(usdPlain(c.market_cap).padStart(14))
-      : hasMarketCap ? usd(c.market_cap).padStart(16) : '';
-    const vol = usd(c.volume).padStart(14);
+      ? chalk.white(usdPlain(c.market_cap).padStart(FW))
+      : usdPad(c.market_cap, FW);
+    const vol = usdPad(c.volume, FW);
     out += `  ${rank} ${sym} ${price} ${chg}${fdvCol ? ' ' + fdvCol : ''} ${mcapCol} ${vol}\n`;
   }
 
