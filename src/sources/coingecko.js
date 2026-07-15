@@ -98,6 +98,7 @@ export async function getTopMovers() {
       change_pct: c.price_change_percentage_24h || 0,
       volume: c.total_volume || 0,
       market_cap: c.market_cap || 0,
+      fdv: c.fully_diluted_valuation || null,
     }));
 
   const sorted = [...coins].sort((a, b) => b.change_pct - a.change_pct);
