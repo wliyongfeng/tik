@@ -192,39 +192,49 @@ export function displayTopMovers(movers) {
     return chalk.dim('\n  No top movers data available.\n');
   }
 
+  const hasMarketCap = movers.gainers[0]?.market_cap != null;
+
   let out = '';
-  out += `\n  ${chalk.bold.white('24h Top Movers')}  ${chalk.dim('(Binance USDT pairs, min $1M volume)')}\n`;
+  out += `\n  ${chalk.bold.white('24h Top Movers')}  ${chalk.dim('(CoinGecko top 250, market cap > $5M)')}\n`;
 
   // Gainers
   out += `\n  ${chalk.green.bold('▲  Top Gainers')}\n`;
-  out += `  ${chalk.dim('─'.repeat(70))}\n`;
-  out += `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}\n`;
-  out += `  ${chalk.dim('─'.repeat(70))}\n`;
+  out += `  ${chalk.dim('─'.repeat(hasMarketCap ? 86 : 70))}\n`;
+  const gainerHdr = hasMarketCap
+    ? `  ${chalk.dim('#  Symbol          Price        24h Change        Market Cap      Volume')}`
+    : `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}`;
+  out += gainerHdr + '\n';
+  out += `  ${chalk.dim('─'.repeat(hasMarketCap ? 86 : 70))}\n`;
 
   for (let i = 0; i < movers.gainers.length; i++) {
     const c = movers.gainers[i];
     const rank = String(i + 1).padStart(2);
-    const sym = chalk.white(c.symbol.padEnd(14));
+    const sym = chalk.white(c.symbol.slice(0, 14).padEnd(14));
     const price = usd(c.price).padStart(14);
-    const chg = chalk.green(`${'+'.repeat(c.change_pct > 0 ? 1 : 0)}${c.change_pct.toFixed(2)}%`.padStart(14));
+    const chg = chalk.green(`+${c.change_pct.toFixed(2)}%`.padStart(14));
+    const mcap = hasMarketCap ? usd(c.market_cap).padStart(16) : '';
     const vol = usd(c.volume).padStart(14);
-    out += `  ${rank} ${sym} ${price} ${chg} ${vol}\n`;
+    out += `  ${rank} ${sym} ${price} ${chg}${mcap ? ' ' + mcap : ''} ${vol}\n`;
   }
 
   // Losers
   out += `\n  ${chalk.red.bold('▼  Top Losers')}\n`;
-  out += `  ${chalk.dim('─'.repeat(70))}\n`;
-  out += `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}\n`;
-  out += `  ${chalk.dim('─'.repeat(70))}\n`;
+  out += `  ${chalk.dim('─'.repeat(hasMarketCap ? 86 : 70))}\n`;
+  const loserHdr = hasMarketCap
+    ? `  ${chalk.dim('#  Symbol          Price        24h Change        Market Cap      Volume')}`
+    : `  ${chalk.dim('#  Symbol          Price        24h Change      Volume')}`;
+  out += loserHdr + '\n';
+  out += `  ${chalk.dim('─'.repeat(hasMarketCap ? 86 : 70))}\n`;
 
   for (let i = 0; i < movers.losers.length; i++) {
     const c = movers.losers[i];
     const rank = String(i + 1).padStart(2);
-    const sym = chalk.white(c.symbol.padEnd(14));
+    const sym = chalk.white(c.symbol.slice(0, 14).padEnd(14));
     const price = usd(c.price).padStart(14);
     const chg = chalk.red(`${c.change_pct.toFixed(2)}%`.padStart(14));
+    const mcap = hasMarketCap ? usd(c.market_cap).padStart(16) : '';
     const vol = usd(c.volume).padStart(14);
-    out += `  ${rank} ${sym} ${price} ${chg} ${vol}\n`;
+    out += `  ${rank} ${sym} ${price} ${chg}${mcap ? ' ' + mcap : ''} ${vol}\n`;
   }
 
   return out;

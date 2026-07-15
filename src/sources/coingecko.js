@@ -76,3 +76,32 @@ export async function getExchanges(coinId) {
     .sort((a, b) => b.volume_24h - a.volume_24h)
     .slice(0, 20);
 }
+
+/**
+ * Fetch top 250 coins by market cap, filter for market_cap > $5M,
+ * return top 10 gainers & losers by 24h change %.
+ */
+export async function getTopMovers() {
+  const data = await fetchJSON(
+    `${BASE}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page=1&sparkline=false&price_change_percentage=24h`
+  );
+
+  const MIN_MCAP = 5_000_000; // $5M
+
+  const coins = (data || [])
+    .filter(c => c.market_cap > MIN_MCAP && c.total_volume > 500_000)
+    .map(c => ({
+      symbol: (c.symbol || '').toUpperCase(),
+      price: c.current_price || 0,
+      change_pct: c.price_change_percentage_24h || 0,
+      volume: c.total_volume || 0,
+      market_cap: c.market_cap || 0,
+    }));
+
+  const sorted = [...coins].sort((a, b) => b.change_pct - a.change_pct);
+
+  return {
+    gainers: sorted.slice(0, 10),
+    losers: sorted.slice(-10).reverse(),
+  };
+}

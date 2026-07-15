@@ -185,6 +185,7 @@ export async function getFundingRate(query) {
 
 /**
  * Fetch 24h top gainers & losers.
+ * Prefers CoinGecko (has market-cap filtering), falls back to Binance.
  */
 export async function getTopMovers() {
   return tryAll(async (src) => {
@@ -192,7 +193,7 @@ export async function getTopMovers() {
     const data = await src.getTopMovers();
     if (!data || (!data.gainers.length && !data.losers.length)) return null;
     return data;
-  });
+  }, [coingecko, binance]);
 }
 
 /**
