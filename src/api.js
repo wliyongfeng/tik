@@ -14,14 +14,17 @@
 
 import * as coincap from './sources/coincap.js';
 import * as binance from './sources/binance.js';
+import * as mexc from './sources/mexc.js';
+import * as gate from './sources/gate.js';
 import * as coingecko from './sources/coingecko.js';
 import * as feixiaohao from './sources/feixiaohao.js';
 
 // Binance first: most reliable + best rate limits for price/chart.
-// CoinGecko second: full fundamental data.
-// feixiaohao third: Chinese market data, CNY→USD converted.
-// CoinCap last: good when not blocked.
-const SOURCES = [binance, coingecko, feixiaohao, coincap];
+// MEXC / Gate: great small-coin coverage, solid rate limits.
+// CoinGecko: full fundamental data.
+// feixiaohao: Chinese market data.
+// CoinCap: good when not blocked.
+const SOURCES = [binance, mexc, gate, coingecko, feixiaohao, coincap];
 let lastSource = null;
 
 export function getLastSource() {
