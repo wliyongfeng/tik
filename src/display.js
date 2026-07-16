@@ -41,44 +41,51 @@ function num(n, decimals = 0) {
 
 // --------------- market info panel ---------------
 
+const W = 78; // panel width
+const CW = 36; // column width for left/right pairs
+
+function row(label, value, label2, value2) {
+  const left = `${chalk.dim(label.padEnd(14))} ${chalk.white(value.padEnd(18))}`;
+  if (label2) {
+    const right = `${chalk.dim(label2.padEnd(14))} ${chalk.white(value2)}`;
+    return `  ${left}  ${right}\n`;
+  }
+  return `  ${left}\n`;
+}
+
 export function displayMarketInfo(coin) {
   const m = coin.market_data;
   const color = (m.price_change_percentage_24h ?? 0) >= 0 ? chalk.green : chalk.red;
   const arrow = (m.price_change_percentage_24h ?? 0) >= 0 ? '▲' : '▼';
 
-  let out = '';
-  out += '\n';
-  out += `  ${chalk.bold.white(coin.name)}  ${chalk.dim(`(${coin.symbol})`)}\n`;
-  out += '\n';
+  let out = '\n';
 
-  // Price line
-  out += `  ${chalk.bold('Price')}          ${color(usd(m.current_price))}  ${color(`${arrow} ${pct(m.price_change_percentage_24h)} (24h)`)}\n`;
-  out += `  ${chalk.dim('24h Range')}      ${usd(m.low_24h)}  —  ${usd(m.high_24h)}\n`;
-  out += '\n';
+  // Header: name + price + 24h change
+  const priceLine = `${color(usdPlain(m.current_price).padStart(12))}  ${color(`${arrow} ${pct(m.price_change_percentage_24h)}`)}`;
+  out += `  ${chalk.bold.white(coin.name)}  ${chalk.dim(`(${coin.symbol})`)}`.padEnd(45) + priceLine + '\n';
 
-  // Market stats
-  out += `  ${chalk.bold('Market Cap')}     ${chalk.cyan(usd(m.market_cap))}\n`;
-  out += `  ${chalk.bold('FDV')}            ${chalk.cyan(usd(m.fully_diluted_valuation))}\n`;
-  out += `  ${chalk.bold('24h Volume')}     ${chalk.cyan(usd(m.total_volume))}\n`;
-  out += '\n';
+  // 24h Range
+  const range = `${usdPlain(m.low_24h)} — ${usdPlain(m.high_24h)}`;
+  out += `  ${chalk.dim('─'.repeat(W))}\n`;
+  out += row('24h Range', range, '24h Volume', usdPlain(m.total_volume));
 
-  // Supply
-  out += `  ${chalk.dim('Circulating Supply')}  ${num(m.circulating_supply)} ${coin.symbol}\n`;
-  if (m.total_supply != null) {
-    out += `  ${chalk.dim('Total Supply')}       ${num(m.total_supply)} ${coin.symbol}\n`;
-  }
-  if (m.max_supply != null) {
-    out += `  ${chalk.dim('Max Supply')}          ${num(m.max_supply)} ${coin.symbol}\n`;
-  } else {
-    out += `  ${chalk.dim('Max Supply')}          ∞\n`;
-  }
-  out += '\n';
+  // FDV / Market Cap
+  out += row('FDV', usdPlain(m.fully_diluted_valuation), 'Market Cap', usdPlain(m.market_cap));
+
+  // Supply — Total before Circulating
+  const totSup = m.total_supply != null ? `${num(m.total_supply)} ${coin.symbol}` : 'N/A';
+  const circSup = m.circulating_supply != null ? `${num(m.circulating_supply)} ${coin.symbol}` : 'N/A';
+  const maxSup = m.max_supply != null ? `${num(m.max_supply)} ${coin.symbol}` : '∞';
+  out += row('Total Supply', totSup, 'Circ Supply', circSup);
+  out += row('Max Supply', maxSup);
 
   // ATH
-  out += `  ${chalk.dim('ATH')}             ${usd(m.ath)}  (${pct(m.ath_change_percentage)} from ATH)\n`;
-  if (m.ath_date) {
-    out += `  ${chalk.dim('ATH Date')}        ${new Date(m.ath_date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}\n`;
-  }
+  const ath = usdPlain(m.ath);
+  const athDate = m.ath_date
+    ? new Date(m.ath_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+    : 'N/A';
+  const fromAth = pct(m.ath_change_percentage);
+  out += row('ATH', ath, 'ATH Date', `${athDate}  ${chalk.dim(`(${fromAth})`)}`);
 
   return out;
 }
@@ -95,16 +102,15 @@ export function displayFundingRate(fr) {
 
   const ratePct = rate != null ? `${(rate * 100).toFixed(4)}%` : 'N/A';
   const rateColor = rate != null && rate > 0 ? chalk.green : rate != null && rate < 0 ? chalk.red : chalk.dim;
-  const direction = rate != null && rate > 0 ? 'Longs pay Shorts' : rate != null && rate < 0 ? 'Shorts pay Longs' : '';
+  const direction = rate != null && rate > 0 ? '▲ Longs pay' : rate != null && rate < 0 ? '▼ Shorts pay' : '';
+
+  const next = hours != null
+    ? `${hours}h (${new Date(fr.next_funding_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })})`
+    : '';
 
   let out = '';
   out += '\n';
-  out += `  ${chalk.bold.yellow('Binance Futures')}\n`;
-  out += `  ${chalk.dim('Funding Rate')}    ${rateColor(ratePct.padStart(10))}  ${chalk.dim(direction)}\n`;
-  out += `  ${chalk.dim('Mark Price')}      ${usd(fr.mark_price)}\n`;
-  if (hours != null) {
-    out += `  ${chalk.dim('Next Funding')}    ${hours}h  (${new Date(fr.next_funding_time).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })})\n`;
-  }
+  out += `  ${chalk.bold.yellow('Perps')} ${chalk.dim('│')} Funding ${rateColor(ratePct)} ${chalk.dim(direction)} ${chalk.dim('│')} Mark ${usd(fr.mark_price)} ${chalk.dim('│')} Next ${next}\n`;
 
   return out;
 }
