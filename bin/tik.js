@@ -147,37 +147,38 @@ async function main() {
   const fundingStr = displayFundingRate(funding);
   const exchangeStr = displayExchanges(tickers);
 
-  // Figure out if side-by-side layout fits
+  // Side-by-side layout: only when chart has enough width to be readable.
+  // Full chart needs ~164 cols total. Compressed chart needs >= 50 cols.
+  const MIN_CHART_W = 50;
   const fullChartLines = chart.prices.length ? drawChartLines(chart.prices, chart.volumes, data.symbol, days) : [];
   const fullChartW = fullChartLines.length ? Math.max(...fullChartLines.map(l => stripAnsi(l).length)) : 0;
   const infoLines = (marketStr + (fundingStr || '')).split('\n').filter(l => l !== '\r' && stripAnsi(l).trim().length > 0);
   const infoW = infoLines.length ? Math.max(...infoLines.map(l => stripAnsi(l).length)) : 0;
-  const fullNeed = infoW + fullChartW + 4;
+  const fullNeed = infoW + fullChartW + 4;          // need for full-size chart
+  const minNeed = infoW + MIN_CHART_W + 4;           // need for compressed chart
 
   if (fullChartLines.length && infoLines.length && TERM_WIDTH >= fullNeed) {
-    // Full chart fits side-by-side
-    const n = Math.max(infoLines.length, fullChartLines.length);
-    for (let i = 0; i < n; i++) {
-      const left = infoLines[i] || '';
-      const right = fullChartLines[i] || '';
-      const pad = Math.max(2, infoW - stripAnsi(left).length + 4);
-      console.log(left + ' '.repeat(pad) + right);
-    }
+    // Full-size chart fits
+    renderSideBySide(infoLines, infoW, fullChartLines);
     if (exchangeStr) console.log(exchangeStr);
-  } else if (fullChartLines.length && infoLines.length && TERM_WIDTH >= 110) {
-    // Compressed chart to fit available space (min 32 cols)
-    const availChartW = Math.max(32, TERM_WIDTH - infoW - 6);
+  } else if (fullChartLines.length && infoLines.length && TERM_WIDTH >= minNeed) {
+    // Compressed chart — allocate all remaining space
+    const availChartW = TERM_WIDTH - infoW - 6;
     const narrowLines = drawChartLines(chart.prices, chart.volumes, data.symbol, days, availChartW);
-    const n = Math.max(infoLines.length, narrowLines.length);
-    for (let i = 0; i < n; i++) {
-      const left = infoLines[i] || '';
-      const right = narrowLines[i] || '';
-      const pad = Math.max(2, infoW - stripAnsi(left).length + 4);
-      console.log(left + ' '.repeat(pad) + right);
-    }
+    renderSideBySide(infoLines, infoW, narrowLines);
     if (exchangeStr) console.log(exchangeStr);
   } else {
     verticalLayout();
+  }
+
+  function renderSideBySide(leftLines, lw, rightLines) {
+    const n = Math.max(leftLines.length, rightLines.length);
+    for (let i = 0; i < n; i++) {
+      const left = leftLines[i] || '';
+      const right = rightLines[i] || '';
+      const pad = Math.max(2, lw - stripAnsi(left).length + 4);
+      console.log(left + ' '.repeat(pad) + right);
+    }
   }
 
   function verticalLayout() {
