@@ -149,7 +149,12 @@ async function main() {
   console.log('');
 }
 
-main().catch((err) => {
-  console.error(chalk.red(`\n  Error: ${err.message}\n`));
-  process.exit(1);
-});
+(async () => {
+  try {
+    await main();
+  } catch (err) {
+    console.error(chalk.red(`\n  Error: ${err.message}\n`));
+    process.exit(1);
+  }
+  process.exit(0);
+})();
