@@ -33,30 +33,22 @@ function fmtVol(n) {
 }
 
 /**
- * Draw a complete panel: price-line chart on top, volume bars below.
- *
- * @param {number[]} prices  - closing/daily price array
- * @param {number[]} volumes  - daily volume array (same length)
- * @param {string}   label   - coin label for header
- * @param {number}   days    - time span in days
- * @returns {string} multi-line chart string
+ * Build sampled data + chart lines. Returns {lines: string[], last, first, maxVol}.
  */
-export function drawChart(prices, volumes, label, days) {
-  if (!prices.length) return '  (No chart data)';
-
-  // Down-sample when data points exceed chart width
-  const step = Math.max(1, Math.floor(prices.length / CHART_WIDTH));
+function buildChartData(prices, volumes, label, days, chartWidth = CHART_WIDTH) {
+  // Shorter label for narrow charts
+  const title = chartWidth < 60 ? label : `Price Chart (${label})`;
+  const innerW = chartWidth; // usable chart area width
+  const step = Math.max(1, Math.floor(prices.length / innerW));
   const sampled = [];
   const sampledVols = [];
   for (let i = 0; i < prices.length; i += step) {
     const chunk = prices.slice(i, Math.min(i + step, prices.length));
     sampled.push(chunk.reduce((a, b) => a + b, 0) / chunk.length);
-
     const vChunk = volumes.slice(i, Math.min(i + step, volumes.length));
     sampledVols.push(vChunk.reduce((a, b) => a + b, 0));
   }
 
-  // Color: green if price went up over the period, red if down
   const first = sampled[0];
   const last = sampled[sampled.length - 1];
   const up = last >= first;
@@ -64,28 +56,16 @@ export function drawChart(prices, volumes, label, days) {
   const priceChart = asciichart.plot(sampled, {
     height: PRICE_HEIGHT,
     colors: [up ? asciichart.green : asciichart.red],
-    format: (x) => {
-      // Only print axis labels at a few positions
-      if (x === sampled[0]) return fmtAxis(x);
-      return '';
-    },
+    format: (x) => (x === sampled[0] ? fmtAxis(x) : ''),
   });
 
-  // Volume bars
   const maxVol = Math.max(...sampledVols, 1);
   const volBars = [];
   for (let row = VOL_HEIGHT - 1; row >= 0; row--) {
     let line = ' '.repeat(2);
     for (let i = 0; i < sampledVols.length; i++) {
       const h = Math.round((sampledVols[i] / maxVol) * VOL_HEIGHT);
-      if (h > row) {
-        // Choose bar char based on price direction at that point
-        const prev = i > 0 ? sampled[i - 1] : sampled[i];
-        const curr = sampled[i];
-        line += curr >= prev ? '▅' : '▅';
-      } else {
-        line += ' ';
-      }
+      line += h > row ? '▅' : ' ';
     }
     volBars.push(line);
   }
@@ -93,16 +73,42 @@ export function drawChart(prices, volumes, label, days) {
   const now = new Date();
   const rangeStr = `${days}d  |  ${new Date(now - days * 86400000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} — ${now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
-  let out = '';
-  out += `\n  ╭─ Price Chart (${label}) ───────────────────────────────────────────╮\n`;
-  out += priceChart;
-  out += `  │  Volume${' '.repeat(70)}│\n`;
-  out += volBars.map(l => `  │${l} │`).join('\n') + '\n';
-  out += `  ╰───────────────────────────────────────────────────────────────────╯\n`;
-  out += `     ${rangeStr}\n`;
-  out += `     Vol max: ${fmtVol(maxVol)}     Price: ${fmtAxis(first)} → ${fmtAxis(last)}\n`;
+  // Build header/footer lines with dynamic width
+  const dashW = Math.max(1, innerW - title.length - 3);
+  const header = `╭─ ${title} ${'─'.repeat(dashW)}╮`;
 
-  return out;
+  const volLabel = `│  Volume${' '.repeat(Math.max(0, innerW - 8))}│`;
+  const footer = `╰${'─'.repeat(innerW + 5)}╯`;
+
+  const lines = [];
+  lines.push(header);
+  lines.push(...priceChart.split('\n'));
+  lines.push(volLabel);
+  lines.push(...volBars.map(l => `│${l} │`));
+  lines.push(footer);
+  lines.push(`   ${rangeStr}`);
+  lines.push(`   Vol max: ${fmtVol(maxVol)}     Price: ${fmtAxis(first)} → ${fmtAxis(last)}`);
+
+  return { lines, first, last, maxVol };
+}
+
+/**
+ * Render chart as a single string (vertical layout).
+ */
+export function drawChart(prices, volumes, label, days) {
+  if (!prices.length) return '  (No chart data)';
+  const { lines } = buildChartData(prices, volumes, label, days);
+  return '\n  ' + lines.join('\n  ') + '\n';
+}
+
+/**
+ * Render chart as an array of lines (for side-by-side layout).
+ * Pass chartWidth to control the chart width (default 78).
+ */
+export function drawChartLines(prices, volumes, label, days, chartWidth) {
+  if (!prices.length) return ['  (No chart data)'];
+  const { lines } = buildChartData(prices, volumes, label, days, chartWidth);
+  return lines.map(l => '  ' + l);
 }
 
 export { fmtAxis, fmtVol };

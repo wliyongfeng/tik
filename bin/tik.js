@@ -12,10 +12,16 @@
 
 import chalk from 'chalk';
 import { lookup, getMarketData, getChartData, getExchanges, getTopMovers, getFundingRate, getLastSource } from '../src/api.js';
-import { drawChart } from '../src/chart.js';
+import { drawChart, drawChartLines } from '../src/chart.js';
 import { displayMarketInfo, displayExchanges, displayTopMovers, displayFundingRate } from '../src/display.js';
 
 const SYMBOL = process.argv[2];
+const TERM_WIDTH = process.stdout.columns || parseInt(process.env.COLUMNS) || 80;
+
+function stripAnsi(s) {
+  // eslint-disable-next-line no-control-regex
+  return s.replace(/\x1b\[[0-9;]*m/g, '');
+}
 
 function showHelp() {
   console.log(`
@@ -137,14 +143,49 @@ async function main() {
   const source = getLastSource();
   console.log(chalk.dim(`\n  Source: ${source || 'N/A'}  |  ${new Date().toLocaleString()}`));
 
-  console.log(displayMarketInfo(data));
+  const marketStr = displayMarketInfo(data);
+  const fundingStr = displayFundingRate(funding);
+  const exchangeStr = displayExchanges(tickers);
 
-  // Funding rate (if available)
-  const fundingDisplay = displayFundingRate(funding);
-  if (fundingDisplay) console.log(fundingDisplay);
+  // Figure out if side-by-side layout fits
+  const fullChartLines = chart.prices.length ? drawChartLines(chart.prices, chart.volumes, data.symbol, days) : [];
+  const fullChartW = fullChartLines.length ? Math.max(...fullChartLines.map(l => stripAnsi(l).length)) : 0;
+  const infoLines = (marketStr + (fundingStr || '')).split('\n').filter(l => l !== '\r' && stripAnsi(l).trim().length > 0);
+  const infoW = infoLines.length ? Math.max(...infoLines.map(l => stripAnsi(l).length)) : 0;
+  const fullNeed = infoW + fullChartW + 4;
 
-  console.log(drawChart(chart.prices, chart.volumes, data.symbol, days));
-  console.log(displayExchanges(tickers));
+  if (fullChartLines.length && infoLines.length && TERM_WIDTH >= fullNeed) {
+    // Full chart fits side-by-side
+    const n = Math.max(infoLines.length, fullChartLines.length);
+    for (let i = 0; i < n; i++) {
+      const left = infoLines[i] || '';
+      const right = fullChartLines[i] || '';
+      const pad = Math.max(2, infoW - stripAnsi(left).length + 4);
+      console.log(left + ' '.repeat(pad) + right);
+    }
+    if (exchangeStr) console.log(exchangeStr);
+  } else if (fullChartLines.length && infoLines.length && TERM_WIDTH >= 110) {
+    // Compressed chart to fit available space (min 32 cols)
+    const availChartW = Math.max(32, TERM_WIDTH - infoW - 6);
+    const narrowLines = drawChartLines(chart.prices, chart.volumes, data.symbol, days, availChartW);
+    const n = Math.max(infoLines.length, narrowLines.length);
+    for (let i = 0; i < n; i++) {
+      const left = infoLines[i] || '';
+      const right = narrowLines[i] || '';
+      const pad = Math.max(2, infoW - stripAnsi(left).length + 4);
+      console.log(left + ' '.repeat(pad) + right);
+    }
+    if (exchangeStr) console.log(exchangeStr);
+  } else {
+    verticalLayout();
+  }
+
+  function verticalLayout() {
+    console.log(marketStr);
+    if (fundingStr) console.log(fundingStr);
+    console.log(chart.prices.length ? drawChart(chart.prices, chart.volumes, data.symbol, days) : chalk.dim('  (No chart data)'));
+    if (exchangeStr) console.log(exchangeStr);
+  }
 
   console.log('');
 }
