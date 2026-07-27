@@ -43,12 +43,14 @@ function reqOpts(extra) {
 
 /**
  * Minimal fetch-like GET, returns parsed JSON. No keepAlive.
+ * @param {string} urlStr
+ * @param {object} [opts] - optional { headers: {...} } merged into request
  */
-export async function fetchJSON(urlStr) {
+export async function fetchJSON(urlStr, opts = {}) {
   const target = new URL(urlStr);
   const proxy = getProxy();
   const useTLS = target.protocol === 'https:';
-  const headers = { 'Accept': 'application/json', 'User-Agent': UA };
+  const headers = { 'Accept': 'application/json', 'User-Agent': UA, ...(opts.headers || {}) };
 
   // ---------- HTTPS through HTTP CONNECT tunnel ----------
   if (proxy && useTLS) {

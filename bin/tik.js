@@ -4,10 +4,13 @@
  *
  * Usage: tik [symbol|coin-id] [days]
  *
- * Data sources (auto-fallback on rate limit):
- *   1. CoinCap   — 200 req/min
- *   2. Binance   — 1200 req/min
- *   3. CoinGecko — ~30 req/min
+ * Data sources (auto-fallback on error/rate-limit):
+ *   1. Binance       — 1200 req/min, free, no key
+ *   2. CoinMarketCap — 10k credits/mo, needs CMC_API_KEY
+ *   3. MEXC / Gate   — great alt-coin coverage
+ *   4. CoinGecko     — ~30 req/min, free, no key
+ *   5. feixiaohao    — Chinese market data
+ *   6. CoinCap       — 200 req/min, free, no key
  */
 
 import chalk from 'chalk';
@@ -38,7 +41,7 @@ function showHelp() {
     ${chalk.cyan('<days>')}          Chart time range in days (default: 90, max: 365)
 
   ${chalk.bold('Data sources:')}
-    ${chalk.dim('Binance → CoinGecko → feixiaohao → CoinCap  (auto-fallback)')}
+    ${chalk.dim('Binance → CoinMarketCap → MEXC/Gate → CoinGecko → feixiaohao → CoinCap')}
 
   ${chalk.bold('Examples:')}
     tik btc          Bitcoin

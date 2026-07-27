@@ -1,30 +1,37 @@
 /**
  * Multi-source orchestrator with automatic fallback & data enrichment.
  *
- * Source priority (by reliability + rate limits):
- *   1. CoinCap   — 200 req/min, free, no key, most complete
- *   2. Binance   — 1200 req/min, free, no key, price + K-line only
- *   3. CoinGecko — ~30 req/min, free, no key, complete but rate-limited
+ * Source priority (by reliability + data completeness):
+ *   1. Binance       — 1200 req/min, free, no key, best price + K-line
+ *   2. CoinMarketCap — 10k credits/mo, needs API key, full fundamentals
+ *   3. MEXC          — great small-coin coverage, solid rate limits
+ *   4. Gate.io       — good alt-coin coverage
+ *   5. CoinGecko     — ~30 req/min, free, no key, complete but rate-limited
+ *   6. feixiaohao    — Chinese market data
+ *   7. CoinCap       — 200 req/min, free, no key, good fallback
  *
  * Strategy:
- *   - Try CoinCap for everything first
- *   - If CoinCap unreachable: Binance for price/chart, CoinGecko for cap/ATH/exchanges
- *   - Market data merges results: Binance price + CoinGecko fundamentals
+ *   - Binance for price/chart first (best rate limits, most reliable)
+ *   - CoinMarketCap for fundamentals (market cap, supply, ATH)
+ *   - If both unavailable: MEXC/Gate for price, CoinGecko for fundamentals
+ *   - Market data merges: Binance price + CMC/CoinGecko fundamentals
  */
 
-import * as coincap from './sources/coincap.js';
 import * as binance from './sources/binance.js';
+import * as coinmarketcap from './sources/coinmarketcap.js';
 import * as mexc from './sources/mexc.js';
 import * as gate from './sources/gate.js';
 import * as coingecko from './sources/coingecko.js';
 import * as feixiaohao from './sources/feixiaohao.js';
+import * as coincap from './sources/coincap.js';
 
-// Binance first: most reliable + best rate limits for price/chart.
+// Binance first: most reliable price/chart data + best rate limits.
+// CoinMarketCap: full fundamental data (requires CMC_API_KEY env var).
 // MEXC / Gate: great small-coin coverage, solid rate limits.
-// CoinGecko: full fundamental data.
+// CoinGecko: full fundamental data (rate-limited but free, no key).
 // feixiaohao: Chinese market data.
 // CoinCap: good when not blocked.
-const SOURCES = [binance, mexc, gate, coingecko, feixiaohao, coincap];
+const SOURCES = [binance, coinmarketcap, mexc, gate, coingecko, feixiaohao, coincap];
 let lastSource = null;
 
 export function getLastSource() {
@@ -96,7 +103,7 @@ export async function lookup(query) {
 /**
  * Fetch market data with enrichment.
  * If the first successful source lacks market_cap/ATH (e.g. Binance),
- * also try CoinGecko to fill in fundamental data.
+ * also try CoinMarketCap then CoinGecko to fill in fundamental data.
  */
 export async function getMarketData(query, symbol) {
   let primary = null;
@@ -122,31 +129,37 @@ export async function getMarketData(query, symbol) {
 
   const m = primary.market_data;
 
-  // Phase 2: if fundamental data is missing, try CoinGecko for enrichment
+  // Phase 2: if fundamental data is missing, try CoinMarketCap then CoinGecko
   const needsEnrichment = m.market_cap == null || m.ath == null || m.circulating_supply == null;
 
   if (needsEnrichment) {
-    try {
-      const cgCoin = await coingecko.lookup(symbol || query);
-      if (cgCoin) {
-        const cgData = await coingecko.getMarketData(cgCoin.id);
-        if (cgData) {
-          const cm = cgData.market_data;
-          // Merge: keep Binance price/24h stats, take CoinGecko fundamentals
-          if (m.market_cap == null) m.market_cap = cm.market_cap;
-          if (m.fully_diluted_valuation == null) m.fully_diluted_valuation = cm.fully_diluted_valuation;
-          if (m.circulating_supply == null) m.circulating_supply = cm.circulating_supply;
-          if (m.total_supply == null) m.total_supply = cm.total_supply;
-          if (m.max_supply == null) m.max_supply = cm.max_supply;
-          if (m.ath == null) m.ath = cm.ath;
-          if (m.ath_change_percentage == null) m.ath_change_percentage = cm.ath_change_percentage;
-          if (m.ath_date == null) m.ath_date = cm.ath_date;
-          if (m.total_volume == null) m.total_volume = cm.total_volume;
-          lastSource = `${lastSource} + CoinGecko`;
+    // Enrichment sources in priority order: CoinMarketCap → CoinGecko
+    const enrichmentSources = [coinmarketcap, coingecko];
+    for (const encSrc of enrichmentSources) {
+      try {
+        const encCoin = await encSrc.lookup(symbol || query);
+        if (encCoin) {
+          const encData = await encSrc.getMarketData(encCoin.id);
+          if (encData) {
+            const em = encData.market_data;
+            if (m.market_cap == null && em.market_cap != null) m.market_cap = em.market_cap;
+            if (m.fully_diluted_valuation == null && em.fully_diluted_valuation != null) m.fully_diluted_valuation = em.fully_diluted_valuation;
+            if (m.circulating_supply == null && em.circulating_supply != null) m.circulating_supply = em.circulating_supply;
+            if (m.total_supply == null && em.total_supply != null) m.total_supply = em.total_supply;
+            if (m.max_supply == null && em.max_supply != null) m.max_supply = em.max_supply;
+            if (m.ath == null && em.ath != null) m.ath = em.ath;
+            if (m.ath_change_percentage == null && em.ath_change_percentage != null) m.ath_change_percentage = em.ath_change_percentage;
+            if (m.ath_date == null && em.ath_date != null) m.ath_date = em.ath_date;
+            if (m.total_volume == null && em.total_volume != null) m.total_volume = em.total_volume;
+            lastSource = `${lastSource} + ${encSrc.name}`;
+
+            // If all fields are now filled, stop
+            if (m.market_cap != null && m.ath != null && m.circulating_supply != null) break;
+          }
         }
+      } catch {
+        // Enrichment from this source failed — try next
       }
-    } catch {
-      // Enrichment failed — partial data is better than nothing
     }
   }
 
@@ -188,7 +201,7 @@ export async function getFundingRate(query) {
 
 /**
  * Fetch 24h top gainers & losers.
- * Prefers CoinGecko (has market-cap filtering), falls back to Binance.
+ * Priority: CoinMarketCap → CoinGecko → Binance.
  */
 export async function getTopMovers() {
   return tryAll(async (src) => {
@@ -196,7 +209,7 @@ export async function getTopMovers() {
     const data = await src.getTopMovers();
     if (!data || (!data.gainers.length && !data.losers.length)) return null;
     return data;
-  }, [coingecko, binance]);
+  }, [coinmarketcap, coingecko, binance]);
 }
 
 /**
